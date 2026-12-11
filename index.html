@@ -51,7 +51,8 @@
   .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.2); }
   .btn.chip { background: #f6f3ff; color: var(--ink); border: 3px solid #e4defc; box-shadow: none; }
   .btn.chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .ops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ops { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .ops .chip { font-size: 1.1rem; padding: 10px 2px; line-height: 1.2; }
   .levels { display: grid; gap: 8px; }
   .levels .chip { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; }
   .levels small { font-size: .95rem; font-weight: 700; opacity: .8; }
@@ -116,10 +117,12 @@
     <div class="card">
       <h2>What shall we practise?</h2>
       <div class="ops">
-        <button class="btn chip" data-op="mul">✖️ Times</button>
-        <button class="btn chip" data-op="add">➕ Add</button>
-        <button class="btn chip" data-op="sub">➖ Take away</button>
-        <button class="btn chip" data-op="addsub">➕➖ Mix</button>
+        <button class="btn chip" data-op="mul">✖️<br>Times</button>
+        <button class="btn chip" data-op="div">➗<br>Divide</button>
+        <button class="btn chip" data-op="muldiv">✖️➗<br>Mix</button>
+        <button class="btn chip" data-op="add">➕<br>Add</button>
+        <button class="btn chip" data-op="sub">➖<br>Take away</button>
+        <button class="btn chip" data-op="addsub">➕➖<br>Mix</button>
       </div>
     </div>
 
@@ -266,7 +269,7 @@ function renderHome() {
   $$('[data-max]').forEach(b => b.classList.toggle('on', +b.dataset.max === settings.max));
   $$('[data-op]').forEach(b => b.classList.toggle('on', b.dataset.op === settings.op));
   $$('[data-level]').forEach(b => b.classList.toggle('on', +b.dataset.level === settings.level));
-  const isMul = settings.op === 'mul';
+  const isMul = usesTables();
   $('#tablesCard').style.display = isMul ? 'block' : 'none';
   $('#levelCard').style.display = isMul ? 'none' : 'block';
   const examples = { add: ['3 + 5', '24 + 7', '35 + 42'], sub: ['8 − 3', '24 − 7', '57 − 23'] };
@@ -297,10 +300,11 @@ function show(id) {
 // ---------- question picking ----------
 const factKey = (a, b) => `${a}×${b}`;
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
-const answerOf = ({ a, b, op }) => op === '×' ? a * b : op === '+' ? a + b : a - b;
+const answerOf = ({ a, b, op }) => op === '×' ? a * b : op === '÷' ? a / b : op === '+' ? a + b : a - b;
+const usesTables = () => ['mul', 'div', 'muldiv'].includes(settings.op);
 
 function pickFact(avoid) {
-  if (settings.op === 'mul') return pickTimes(avoid);
+  if (usesTables()) return pickTimes(avoid);
   let f;
   do {
     const op = settings.op === 'add' ? '+' : settings.op === 'sub' ? '−' : (Math.random() < 0.5 ? '+' : '−');
@@ -326,9 +330,11 @@ function pickAddSub(op) {
 
 function pickTimes(avoid) {
   const f = pickTable(avoid);
-  // show either order: 7 × 8 or 8 × 7
+  const op = settings.op === 'mul' ? '×' : settings.op === 'div' ? '÷' : (Math.random() < 0.5 ? '×' : '÷');
+  // show either order: 7 × 8 or 8 × 7, 56 ÷ 7 or 56 ÷ 8
   const flip = Math.random() < 0.5;
-  return { a: flip ? f.n : f.t, b: flip ? f.t : f.n, op: '×', key: f.key };
+  if (op === '÷') return { a: f.t * f.n, b: flip ? f.n : f.t, op, key: f.key };
+  return { a: flip ? f.n : f.t, b: flip ? f.t : f.n, op, key: f.key };
 }
 
 function pickTable(avoid) {
@@ -426,10 +432,10 @@ function pressKey(k) {
 function renderChoices() {
   const { a, b, op, ans } = round.current;
   const opts = new Set([ans]);
-  const near = op === '×'
-    ? [a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, ans + 1, ans - 1, ans + 10, ans - 10, ans + 2]
+  const near = op === '×' ? [a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, ans + 1, ans - 1, ans + 10, ans - 10, ans + 2]
+    : op === '÷' ? [ans + 1, ans - 1, ans + 2, ans - 2, ans + 3]
     : [ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10];
-  const cands = near.filter(x => x >= 0 && x !== ans).sort(() => Math.random() - 0.5);
+  const cands = near.filter(x => x >= (op === '÷' ? 1 : 0) && x !== ans).sort(() => Math.random() - 0.5);
   for (const c of cands) { if (opts.size >= 4) break; opts.add(c); }
   const el = $('#choices'); el.innerHTML = '';
   [...opts].sort(() => Math.random() - 0.5).forEach(v => {
@@ -456,7 +462,7 @@ function check(val) {
       round.results.push('star');
       round.stars++;
       $('#roundStars').textContent = round.stars;
-      if (c.op === '×') tricky[c.key] = Math.max(0, (tricky[c.key] || 0) - 1);
+      if (c.op === '×' || c.op === '÷') tricky[c.key] = Math.max(0, (tricky[c.key] || 0) - 1);
     }
     $('#feedback').textContent = (c.isRetry ? 'You remembered! ' : '') + PRAISE[Math.floor(Math.random() * PRAISE.length)] + ' 🎉';
     burst();
@@ -468,7 +474,7 @@ function check(val) {
     if (!c.isRetry) round.results.push('miss');
     const fact = `${c.a} ${c.op} ${c.b} = ${c.ans}`;
     round.missed.add(fact);
-    if (c.op === '×') tricky[c.key] = Math.min(5, (tricky[c.key] || 0) + 1);
+    if (c.op === '×' || c.op === '÷') tricky[c.key] = Math.min(5, (tricky[c.key] || 0) + 1);
     store.set('tricky', tricky);
     round.retries.push({ fact: { a: c.a, b: c.b, op: c.op, key: c.key }, dueAt: round.asked + 2 });
     setTimeout(() => {
@@ -485,6 +491,7 @@ function check(val) {
 
 function hintFor({ a, b, op, ans }) {
   if (op === '×') return `${b} groups of ${a}: ` + Array(b).fill(a).join(' + ');
+  if (op === '÷') return `${b} × ${ans} = ${a}. Count in ${b}s: ` + Array.from({ length: ans }, (_, i) => b * (i + 1)).join(', ') + ` — that's ${ans} jumps!`;
   const count = (from, n, dir) => Array.from({ length: n }, (_, i) => from + dir * (i + 1)).join(', ');
   if (op === '+') {
     const big = Math.max(a, b), small = Math.min(a, b);
