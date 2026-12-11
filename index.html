@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#7c5cff">
+<title>Times Table Adventure</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg1: #7c5cff; --bg2: #ff7eb3;
+    --card: #ffffff; --ink: #2b2250; --muted: #8a82a8;
+    --good: #22c55e; --bad: #f97316; --accent: #7c5cff; --gold: #fbbf24;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment: fixed;
+    touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+    overflow-x: hidden;
+  }
+  .app { max-width: 480px; margin: 0 auto; min-height: 100%; padding: 16px; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; gap: 14px; }
+  .screen.active { display: flex; }
+  .card { background: var(--card); border-radius: 24px; padding: 18px; box-shadow: 0 8px 0 rgba(0,0,0,.12); }
+  h1 { margin: 6px 0 0; text-align: center; color: #fff; font-size: 2.1rem; line-height: 1.1; text-shadow: 0 3px 0 rgba(0,0,0,.18); }
+  h2 { margin: 0 0 8px; font-size: 1.2rem; }
+  .sub { text-align: center; color: #fff; opacity: .95; margin: 0; font-size: 1.1rem; }
+  .chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .chip {
+    border: 3px solid #e4defc; background: #f6f3ff; color: var(--ink);
+    border-radius: 14px; font: inherit; font-weight: 800; font-size: 1.25rem; padding: 6px 0; cursor: pointer;
+  }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .seg { display: flex; gap: 8px; }
+  .seg button { flex: 1; }
+  .btn {
+    border: 0; border-radius: 18px; font: inherit; font-weight: 800; font-size: 1.4rem; padding: 14px;
+    background: var(--accent); color: #fff; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,.2);
+    transition: transform .06s;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+  .btn.big { font-size: 1.8rem; padding: 18px; background: var(--good); }
+  .btn.light { background: #fff; color: var(--accent); }
+  .stars-total { display: flex; justify-content: center; align-items: center; gap: 8px; color: #fff; font-size: 1.3rem; font-weight: 800; }
+  .stickers { display: flex; flex-wrap: wrap; gap: 4px; font-size: 1.8rem; min-height: 2rem; }
+  .stickers .locked { filter: grayscale(1); opacity: .25; }
+  .hint { color: var(--muted); font-size: .95rem; margin: 6px 0 0; }
+
+  /* Game */
+  .topbar { display: flex; align-items: center; justify-content: space-between; color: #fff; font-weight: 800; font-size: 1.2rem; }
+  .iconbtn { background: rgba(255,255,255,.25); border: 0; color: #fff; font-size: 1.3rem; border-radius: 12px; width: 44px; height: 44px; cursor: pointer; }
+  .dots { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.35); font-size: 12px; display: grid; place-items: center; }
+  .dot.cur { background: #fff; transform: scale(1.2); }
+  .dot.star { background: var(--gold); }
+  .dot.miss { background: var(--bad); }
+  .question { text-align: center; padding: 22px 10px; position: relative; }
+  .q { font-size: 3.6rem; font-weight: 800; line-height: 1; }
+  .answer { margin-top: 12px; font-size: 3rem; font-weight: 800; min-height: 3.6rem; border-radius: 16px; background: #f6f3ff; color: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .answer.empty::after { content: "?"; color: #cfc6f5; }
+  .feedback { min-height: 2.2rem; text-align: center; font-size: 1.5rem; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.15); }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .key { font-size: 2rem; padding: 12px 0; background: #fff; color: var(--ink); }
+  .key.ok { background: var(--good); color: #fff; }
+  .key.del { background: #ffe4d1; color: var(--bad); }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .choice { font-size: 2.4rem; padding: 18px 0; background: #fff; color: var(--ink); }
+  .choice.right { background: var(--good); color: #fff; }
+  .choice.wrong { background: var(--bad); color: #fff; }
+  .correct-flash { animation: pop .4s ease; }
+  .shake { animation: shake .4s ease; }
+  @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.08)} 100%{transform:scale(1)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-10px)} 40%,80%{transform:translateX(10px)} }
+  .reveal { display: none; flex-direction: column; gap: 10px; }
+  .reveal.show { display: flex; }
+  .reveal .card { text-align: center; }
+  .reveal .fact { font-size: 2.6rem; font-weight: 800; color: var(--accent); }
+  .groups { font-size: 1.1rem; line-height: 1.5; color: var(--muted); word-break: break-word; }
+
+  /* Results */
+  .result-stars { font-size: 2.4rem; text-align: center; letter-spacing: 2px; }
+  .result-msg { text-align: center; font-size: 1.6rem; font-weight: 800; margin: 4px 0; }
+  .practice { display: flex; flex-wrap: wrap; gap: 8px; }
+  .practice span { background: #fff1e6; color: var(--bad); border-radius: 12px; padding: 4px 10px; font-weight: 800; font-size: 1.2rem; }
+  .newsticker { text-align: center; font-size: 1.3rem; font-weight: 800; }
+  .newsticker .em { font-size: 4rem; display: block; animation: pop .6s ease 3; }
+
+  .burst { position: fixed; pointer-events: none; font-size: 2rem; z-index: 50; animation: fly 1s ease-out forwards; }
+  @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HOME -->
+  <section class="screen active" id="home">
+    <h1>✨ Times Table<br>Adventure ✨</h1>
+    <div class="stars-total">⭐ <span id="totalStars">0</span> stars collected</div>
+
+    <div class="card">
+      <h2>Which tables?</h2>
+      <div class="chips" id="tableChips"></div>
+      <p class="hint">Tap to choose. Mix them up for a challenge!</p>
+    </div>
+
+    <div class="card">
+      <h2>How to answer?</h2>
+      <div class="seg">
+        <button class="btn chip" data-mode="type">🔢 Type it</button>
+        <button class="btn chip" data-mode="pick">👆 Pick it</button>
+      </div>
+      <h2 style="margin-top:14px">Up to…</h2>
+      <div class="seg">
+        <button class="btn chip" data-max="10">× 10</button>
+        <button class="btn chip" data-max="12">× 12</button>
+      </div>
+    </div>
+
+    <button class="btn big" id="startBtn">▶ Let's play!</button>
+
+    <div class="card">
+      <h2>My sticker collection</h2>
+      <div class="stickers" id="stickers"></div>
+      <p class="hint" id="nextSticker"></p>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen" id="game">
+    <div class="topbar">
+      <button class="iconbtn" id="quitBtn" aria-label="Home">🏠</button>
+      <span>⭐ <span id="roundStars">0</span></span>
+      <button class="iconbtn" id="soundBtn" aria-label="Sound">🔊</button>
+    </div>
+    <div class="dots" id="dots"></div>
+
+    <div class="card question" id="qCard">
+      <div class="q" id="qText">7 × 8</div>
+      <div class="answer empty" id="answerBox"></div>
+    </div>
+    <div class="feedback" id="feedback"></div>
+
+    <div class="keypad" id="keypad"></div>
+    <div class="choices" id="choices"></div>
+
+    <div class="reveal" id="reveal">
+      <div class="card">
+        <div>Not quite! Let's remember:</div>
+        <div class="fact" id="revealFact"></div>
+        <div class="groups" id="revealGroups"></div>
+        <p class="hint">We'll try this one again soon 💪</p>
+      </div>
+      <button class="btn big" id="gotItBtn">Got it! 👍</button>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="screen" id="results">
+    <h1>Round done! 🎉</h1>
+    <div class="card">
+      <div class="result-stars" id="resultStars"></div>
+      <div class="result-msg" id="resultMsg"></div>
+    </div>
+    <div class="card newsticker" id="newSticker" style="display:none"></div>
+    <div class="card" id="practiceCard">
+      <h2>Ones to practise 📝</h2>
+      <div class="practice" id="practiceList"></div>
+    </div>
+    <button class="btn big" id="againBtn">🔁 Play again</button>
+    <button class="btn light" id="homeBtn">🏠 Home</button>
+  </section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+
+// ---------- storage ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('ttadv_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('ttadv_' + k, JSON.stringify(v)); } catch {} }
+};
+let settings = Object.assign({ tables: [6, 7, 8, 9], max: 10, mode: 'type', len: 10, sound: true }, store.get('settings', {}));
+let tricky = store.get('tricky', {});   // "a×b" -> how often missed recently
+let totalStars = store.get('stars', 0);
+const saveSettings = () => store.set('settings', settings);
+
+const STICKERS = ['🐶','🐱','🐰','🦊','🐼','🐨','🦁','🐯','🐸','🐵','🦄','🐙','🦋','🐢','🐬','🦖','🐧','🦉','🐝','🐞','🌈','🍦','🍩','🚀','🎈','🏰','👑','💎','🌟','🏆'];
+const STARS_PER_STICKER = 10;
+const PRAISE = ['Great job!', 'Super!', 'Awesome!', 'You got it!', 'Brilliant!', 'Fantastic!', 'Wow!', 'Amazing!', 'Yes!', 'Superstar!'];
+const PARTY = ['⭐','🌟','✨','🎉','💖','🎈'];
+
+// ---------- sound ----------
+let actx;
+function tone(freqs, dur = 0.12, type = 'sine') {
+  if (!settings.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f;
+      const t = actx.currentTime + i * dur;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    });
+  } catch {}
+}
+const sndGood = () => tone([660, 880, 1320], 0.09);
+const sndBad = () => tone([300, 220], 0.16, 'triangle');
+const sndTap = () => tone([520], 0.04);
+const sndWin = () => tone([523, 659, 784, 1047, 784, 1047], 0.12);
+
+// ---------- home ----------
+function renderHome() {
+  const chips = $('#tableChips');
+  chips.innerHTML = '';
+  for (let t = 2; t <= 12; t++) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (settings.tables.includes(t) ? ' on' : '');
+    b.textContent = t;
+    b.onclick = () => {
+      settings.tables = settings.tables.includes(t) ? settings.tables.filter(x => x !== t) : [...settings.tables, t].sort((a, b) => a - b);
+      saveSettings(); renderHome(); sndTap();
+    };
+    chips.appendChild(b);
+  }
+  $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode));
+  $$('[data-max]').forEach(b => b.classList.toggle('on', +b.dataset.max === settings.max));
+  $('#totalStars').textContent = totalStars;
+  $('#startBtn').disabled = settings.tables.length === 0;
+  $('#startBtn').style.opacity = settings.tables.length ? 1 : .5;
+
+  const earned = Math.min(STICKERS.length, Math.floor(totalStars / STARS_PER_STICKER));
+  $('#stickers').innerHTML = STICKERS.map((s, i) => `<span class="${i < earned ? '' : 'locked'}">${s}</span>`).join('');
+  $('#nextSticker').textContent = earned < STICKERS.length
+    ? `${STARS_PER_STICKER - (totalStars % STARS_PER_STICKER)} more ⭐ to unlock the next sticker!`
+    : 'You collected every sticker! 🏆';
+}
+$$('[data-mode]').forEach(b => b.onclick = () => { settings.mode = b.dataset.mode; saveSettings(); renderHome(); sndTap(); });
+$$('[data-max]').forEach(b => b.onclick = () => { settings.max = +b.dataset.max; saveSettings(); renderHome(); sndTap(); });
+
+function show(id) {
+  $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  window.scrollTo(0, 0);
+}
+
+// ---------- question picking ----------
+const factKey = (a, b) => `${a}×${b}`;
+
+function pickFact(avoid) {
+  const pool = [];
+  for (const t of settings.tables) {
+    for (let n = 1; n <= settings.max; n++) {
+      const key = factKey(t, n);
+      if (key === avoid) continue;
+      let w = n === 1 ? 0.3 : (n === 10 ? 0.6 : 1);   // easy ones less often
+      w += (tricky[key] || 0) * 1.5;                   // tricky ones more often
+      pool.push({ t, n, key, w });
+    }
+  }
+  let r = Math.random() * pool.reduce((s, f) => s + f.w, 0);
+  for (const f of pool) { if ((r -= f.w) <= 0) return f; }
+  return pool[pool.length - 1];
+}
+
+// ---------- game state ----------
+let round;   // { queue, results, stars, current, input, locked, missed }
+
+function startRound() {
+  round = { results: [], stars: 0, missed: new Set(), retries: [], asked: 0, input: '', locked: false, last: null };
+  $('#roundStars').textContent = 0;
+  show('game');
+  nextQuestion();
+}
+
+function nextQuestion() {
+  $('#reveal').classList.remove('show');
+  $('#feedback').textContent = '';
+  // a pending retry comes back after a couple of other questions
+  const due = round.retries.findIndex(r => r.dueAt <= round.asked);
+  let fact, isRetry = false;
+  if (due >= 0) { fact = round.retries.splice(due, 1)[0].fact; isRetry = true; }
+  else if (round.results.length < settings.len) fact = pickFact(round.last);
+  else if (round.retries.length) { fact = round.retries.shift().fact; isRetry = true; }
+  else return endRound();
+
+  round.asked++;
+  round.last = fact.key;
+  // show either order: 7 × 8 or 8 × 7
+  const flip = Math.random() < 0.5;
+  round.current = { ...fact, a: flip ? fact.n : fact.t, b: flip ? fact.t : fact.n, ans: fact.t * fact.n, isRetry, tries: 0 };
+  round.input = '';
+  round.locked = false;
+  $('#qText').textContent = `${round.current.a} × ${round.current.b}`;
+  renderDots();
+  renderAnswer();
+  if (settings.mode === 'type') { $('#keypad').style.display = 'grid'; $('#choices').style.display = 'none'; }
+  else { $('#keypad').style.display = 'none'; $('#choices').style.display = 'grid'; renderChoices(); }
+}
+
+function renderDots() {
+  const d = $('#dots'); d.innerHTML = '';
+  for (let i = 0; i < settings.len; i++) {
+    const el = document.createElement('div');
+    const r = round.results[i];
+    el.className = 'dot' + (r === 'star' ? ' star' : r === 'miss' ? ' miss' : '') + (i === round.results.length && !round.current?.isRetry ? ' cur' : '');
+    el.textContent = r === 'star' ? '⭐' : '';
+    d.appendChild(el);
+  }
+}
+
+function renderAnswer() {
+  const box = $('#answerBox');
+  box.textContent = round.input;
+  box.classList.toggle('empty', !round.input);
+}
+
+function buildKeypad() {
+  const kp = $('#keypad');
+  ['1','2','3','4','5','6','7','8','9','⌫','0','✓'].forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'btn key' + (k === '✓' ? ' ok' : k === '⌫' ? ' del' : '');
+    b.textContent = k;
+    b.onclick = () => pressKey(k);
+    kp.appendChild(b);
+  });
+  document.addEventListener('keydown', e => {
+    if (!$('#game').classList.contains('active')) return;
+    if (/^[0-9]$/.test(e.key)) pressKey(e.key);
+    else if (e.key === 'Backspace') pressKey('⌫');
+    else if (e.key === 'Enter') { $('#reveal').classList.contains('show') ? nextQuestion() : pressKey('✓'); }
+  });
+}
+
+function pressKey(k) {
+  if (round.locked || settings.mode !== 'type') return;
+  if (k === '⌫') round.input = round.input.slice(0, -1);
+  else if (k === '✓') { if (round.input) check(+round.input); return; }
+  else if (round.input.length < 3) round.input += k;
+  sndTap();
+  renderAnswer();
+}
+
+function renderChoices() {
+  const { a, b, ans } = round.current;
+  const opts = new Set([ans]);
+  const cands = [a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, ans + 1, ans - 1, ans + 10, ans - 10, ans + 2]
+    .filter(x => x > 0 && x !== ans).sort(() => Math.random() - 0.5);
+  for (const c of cands) { if (opts.size >= 4) break; opts.add(c); }
+  const el = $('#choices'); el.innerHTML = '';
+  [...opts].sort(() => Math.random() - 0.5).forEach(v => {
+    const btn = document.createElement('button');
+    btn.className = 'btn choice';
+    btn.textContent = v;
+    btn.onclick = () => {
+      if (round.locked) return;
+      round.input = String(v); renderAnswer();
+      btn.classList.add(v === ans ? 'right' : 'wrong');
+      check(v);
+    };
+    el.appendChild(btn);
+  });
+}
+
+function check(val) {
+  const c = round.current;
+  round.locked = true;
+  if (val === c.ans) {
+    sndGood();
+    $('#qCard').classList.remove('correct-flash'); void $('#qCard').offsetWidth; $('#qCard').classList.add('correct-flash');
+    if (!c.isRetry) {
+      round.results.push('star');
+      round.stars++;
+      $('#roundStars').textContent = round.stars;
+      tricky[c.key] = Math.max(0, (tricky[c.key] || 0) - 1);
+    }
+    $('#feedback').textContent = (c.isRetry ? 'You remembered! ' : '') + PRAISE[Math.floor(Math.random() * PRAISE.length)] + ' 🎉';
+    burst();
+    store.set('tricky', tricky);
+    setTimeout(nextQuestion, 1000);
+  } else {
+    sndBad();
+    $('#qCard').classList.remove('shake'); void $('#qCard').offsetWidth; $('#qCard').classList.add('shake');
+    if (!c.isRetry) round.results.push('miss');
+    round.missed.add(`${c.a} × ${c.b} = ${c.ans}`);
+    tricky[c.key] = Math.min(5, (tricky[c.key] || 0) + 1);
+    store.set('tricky', tricky);
+    round.retries.push({ fact: { t: c.t, n: c.n, key: c.key }, dueAt: round.asked + 2 });
+    setTimeout(() => {
+      if (settings.mode === 'pick') $$('.choice').forEach(b => { if (+b.textContent === c.ans) b.classList.add('right'); });
+      $('#revealFact').textContent = `${c.a} × ${c.b} = ${c.ans}`;
+      $('#revealGroups').textContent = c.b <= 10 && c.a <= 12 ? `${c.b} groups of ${c.a}: ` + Array(c.b).fill(c.a).join(' + ') : '';
+      $('#keypad').style.display = 'none';
+      if (settings.mode === 'pick') $('#choices').style.display = 'none';
+      $('#reveal').classList.add('show');
+      renderDots();
+    }, 500);
+  }
+}
+
+function burst() {
+  const r = $('#qCard').getBoundingClientRect();
+  for (let i = 0; i < 12; i++) {
+    const s = document.createElement('div');
+    s.className = 'burst';
+    s.textContent = PARTY[Math.floor(Math.random() * PARTY.length)];
+    s.style.left = (r.left + r.width / 2 - 16) + 'px';
+    s.style.top = (r.top + r.height / 2 - 16) + 'px';
+    const ang = Math.random() * Math.PI * 2, dist = 100 + Math.random() * 120;
+    s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+    s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+    s.style.setProperty('--rot', (Math.random() * 360 - 180) + 'deg');
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1000);
+  }
+}
+
+function endRound() {
+  const before = Math.floor(totalStars / STARS_PER_STICKER);
+  totalStars += round.stars;
+  store.set('stars', totalStars);
+  const after = Math.floor(totalStars / STARS_PER_STICKER);
+
+  $('#resultStars').textContent = '⭐'.repeat(round.stars) + '☆'.repeat(settings.len - round.stars);
+  const pct = round.stars / settings.len;
+  $('#resultMsg').textContent = pct === 1 ? 'PERFECT! You are a times table champion! 🏆'
+    : pct >= 0.8 ? 'Amazing work! 🌟' : pct >= 0.5 ? 'Great effort! Keep going! 💪' : 'Good practice! You are getting better! 🌱';
+
+  const ns = $('#newSticker');
+  if (after > before && before < STICKERS.length) {
+    const s = STICKERS[Math.min(after, STICKERS.length) - 1];
+    ns.innerHTML = `New sticker unlocked!<span class="em">${s}</span>`;
+    ns.style.display = 'block';
+  } else ns.style.display = 'none';
+
+  $('#practiceCard').style.display = round.missed.size ? 'block' : 'none';
+  $('#practiceList').innerHTML = [...round.missed].map(m => `<span>${m}</span>`).join('');
+  show('results');
+  sndWin();
+  for (let i = 0; i < 3; i++) setTimeout(burst, i * 250);
+}
+
+// ---------- wiring ----------
+$('#startBtn').onclick = () => { if (settings.tables.length) startRound(); };
+$('#againBtn').onclick = startRound;
+$('#homeBtn').onclick = () => { renderHome(); show('home'); };
+$('#quitBtn').onclick = () => { renderHome(); show('home'); };
+$('#gotItBtn').onclick = nextQuestion;
+$('#soundBtn').onclick = () => { settings.sound = !settings.sound; saveSettings(); $('#soundBtn').textContent = settings.sound ? '🔊' : '🔇'; };
+$('#soundBtn').textContent = settings.sound ? '🔊' : '🔇';
+
+buildKeypad();
+renderHome();
+</script>
+</body>
+</html>
