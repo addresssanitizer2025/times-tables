@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#7c5cff">
-<title>Times Table Adventure</title>
+<title>Maths Adventure</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
@@ -48,6 +48,12 @@
     transition: transform .06s;
   }
   .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+  .btn.chip { background: #f6f3ff; color: var(--ink); border: 3px solid #e4defc; box-shadow: none; }
+  .btn.chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .levels { display: grid; gap: 8px; }
+  .levels .chip { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; }
+  .levels small { font-size: .95rem; font-weight: 700; opacity: .8; }
   .btn.big { font-size: 1.8rem; padding: 18px; background: var(--good); }
   .btn.light { background: #fff; color: var(--accent); }
   .stars-total { display: flex; justify-content: center; align-items: center; gap: 8px; color: #fff; font-size: 1.3rem; font-weight: 800; }
@@ -103,13 +109,37 @@
 
   <!-- HOME -->
   <section class="screen active" id="home">
-    <h1>✨ Times Table<br>Adventure ✨</h1>
+    <h1>✨ Maths<br>Adventure ✨</h1>
     <div class="stars-total">⭐ <span id="totalStars">0</span> stars collected</div>
 
     <div class="card">
+      <h2>What shall we practise?</h2>
+      <div class="ops">
+        <button class="btn chip" data-op="mul">✖️ Times</button>
+        <button class="btn chip" data-op="add">➕ Add</button>
+        <button class="btn chip" data-op="sub">➖ Take away</button>
+        <button class="btn chip" data-op="addsub">➕➖ Mix</button>
+      </div>
+    </div>
+
+    <div class="card" id="tablesCard">
       <h2>Which tables?</h2>
       <div class="chips" id="tableChips"></div>
       <p class="hint">Tap to choose. Mix them up for a challenge!</p>
+      <h2 style="margin-top:14px">Up to…</h2>
+      <div class="seg">
+        <button class="btn chip" data-max="10">× 10</button>
+        <button class="btn chip" data-max="12">× 12</button>
+      </div>
+    </div>
+
+    <div class="card" id="levelCard">
+      <h2>How big are the numbers?</h2>
+      <div class="levels">
+        <button class="btn chip" data-level="1"><span></span><small>1 digit &amp; 1 digit</small></button>
+        <button class="btn chip" data-level="2"><span></span><small>2 digits &amp; 1 digit</small></button>
+        <button class="btn chip" data-level="3"><span></span><small>2 digits &amp; 2 digits</small></button>
+      </div>
     </div>
 
     <div class="card">
@@ -117,11 +147,6 @@
       <div class="seg">
         <button class="btn chip" data-mode="type">🔢 Type it</button>
         <button class="btn chip" data-mode="pick">👆 Pick it</button>
-      </div>
-      <h2 style="margin-top:14px">Up to…</h2>
-      <div class="seg">
-        <button class="btn chip" data-max="10">× 10</button>
-        <button class="btn chip" data-max="12">× 12</button>
       </div>
     </div>
 
@@ -189,7 +214,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('ttadv_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('ttadv_' + k, JSON.stringify(v)); } catch {} }
 };
-let settings = Object.assign({ tables: [6, 7, 8, 9], max: 10, mode: 'type', len: 10, sound: true }, store.get('settings', {}));
+let settings = Object.assign({ op: 'mul', level: 1, tables: [6, 7, 8, 9], max: 10, mode: 'type', len: 10, sound: true }, store.get('settings', {}));
 let tricky = store.get('tricky', {});   // "a×b" -> how often missed recently
 let totalStars = store.get('stars', 0);
 const saveSettings = () => store.set('settings', settings);
@@ -238,9 +263,19 @@ function renderHome() {
   }
   $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode));
   $$('[data-max]').forEach(b => b.classList.toggle('on', +b.dataset.max === settings.max));
+  $$('[data-op]').forEach(b => b.classList.toggle('on', b.dataset.op === settings.op));
+  $$('[data-level]').forEach(b => b.classList.toggle('on', +b.dataset.level === settings.level));
+  const isMul = settings.op === 'mul';
+  $('#tablesCard').style.display = isMul ? 'block' : 'none';
+  $('#levelCard').style.display = isMul ? 'none' : 'block';
+  const examples = { add: ['3 + 5', '24 + 7', '35 + 42'], sub: ['8 − 3', '24 − 7', '57 − 23'] };
+  $$('[data-level] span').forEach((s, i) => {
+    s.textContent = settings.op === 'addsub' ? `${examples.add[i]}, ${examples.sub[i]}` : (examples[settings.op] || examples.add)[i];
+  });
   $('#totalStars').textContent = totalStars;
-  $('#startBtn').disabled = settings.tables.length === 0;
-  $('#startBtn').style.opacity = settings.tables.length ? 1 : .5;
+  const canStart = !isMul || settings.tables.length > 0;
+  $('#startBtn').disabled = !canStart;
+  $('#startBtn').style.opacity = canStart ? 1 : .5;
 
   const earned = Math.min(STICKERS.length, Math.floor(totalStars / STARS_PER_STICKER));
   $('#stickers').innerHTML = STICKERS.map((s, i) => `<span class="${i < earned ? '' : 'locked'}">${s}</span>`).join('');
@@ -250,6 +285,8 @@ function renderHome() {
 }
 $$('[data-mode]').forEach(b => b.onclick = () => { settings.mode = b.dataset.mode; saveSettings(); renderHome(); sndTap(); });
 $$('[data-max]').forEach(b => b.onclick = () => { settings.max = +b.dataset.max; saveSettings(); renderHome(); sndTap(); });
+$$('[data-op]').forEach(b => b.onclick = () => { settings.op = b.dataset.op; saveSettings(); renderHome(); sndTap(); });
+$$('[data-level]').forEach(b => b.onclick = () => { settings.level = +b.dataset.level; saveSettings(); renderHome(); sndTap(); });
 
 function show(id) {
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
@@ -258,8 +295,42 @@ function show(id) {
 
 // ---------- question picking ----------
 const factKey = (a, b) => `${a}×${b}`;
+const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const answerOf = ({ a, b, op }) => op === '×' ? a * b : op === '+' ? a + b : a - b;
 
 function pickFact(avoid) {
+  if (settings.op === 'mul') return pickTimes(avoid);
+  let f;
+  do {
+    const op = settings.op === 'add' ? '+' : settings.op === 'sub' ? '−' : (Math.random() < 0.5 ? '+' : '−');
+    f = pickAddSub(op);
+  } while (f.key === avoid);
+  return f;
+}
+
+function pickAddSub(op) {
+  const L = settings.level;
+  let a, b;
+  if (op === '+') {
+    if (L === 1) { a = rand(1, 9); b = rand(1, 9); }
+    else if (L === 2) { a = rand(10, 99); b = rand(1, 9); if (Math.random() < 0.5) [a, b] = [b, a]; }
+    else { a = rand(10, 99); b = rand(10, 99); }
+  } else {   // take away: never goes below zero
+    if (L === 1) { a = rand(2, 9); b = rand(1, a); }
+    else if (L === 2) { a = rand(10, 99); b = rand(1, 9); }
+    else { a = rand(11, 99); b = rand(10, a); }
+  }
+  return { a, b, op, key: `${a}${op}${b}` };
+}
+
+function pickTimes(avoid) {
+  const f = pickTable(avoid);
+  // show either order: 7 × 8 or 8 × 7
+  const flip = Math.random() < 0.5;
+  return { a: flip ? f.n : f.t, b: flip ? f.t : f.n, op: '×', key: f.key };
+}
+
+function pickTable(avoid) {
   const pool = [];
   for (const t of settings.tables) {
     for (let n = 1; n <= settings.max; n++) {
@@ -298,12 +369,10 @@ function nextQuestion() {
 
   round.asked++;
   round.last = fact.key;
-  // show either order: 7 × 8 or 8 × 7
-  const flip = Math.random() < 0.5;
-  round.current = { ...fact, a: flip ? fact.n : fact.t, b: flip ? fact.t : fact.n, ans: fact.t * fact.n, isRetry, tries: 0 };
+  round.current = { ...fact, ans: answerOf(fact), isRetry };
   round.input = '';
   round.locked = false;
-  $('#qText').textContent = `${round.current.a} × ${round.current.b}`;
+  $('#qText').textContent = `${fact.a} ${fact.op} ${fact.b}`;
   renderDots();
   renderAnswer();
   if (settings.mode === 'type') { $('#keypad').style.display = 'grid'; $('#choices').style.display = 'none'; }
@@ -354,10 +423,12 @@ function pressKey(k) {
 }
 
 function renderChoices() {
-  const { a, b, ans } = round.current;
+  const { a, b, op, ans } = round.current;
   const opts = new Set([ans]);
-  const cands = [a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, ans + 1, ans - 1, ans + 10, ans - 10, ans + 2]
-    .filter(x => x > 0 && x !== ans).sort(() => Math.random() - 0.5);
+  const near = op === '×'
+    ? [a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, ans + 1, ans - 1, ans + 10, ans - 10, ans + 2]
+    : [ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10];
+  const cands = near.filter(x => x >= 0 && x !== ans).sort(() => Math.random() - 0.5);
   for (const c of cands) { if (opts.size >= 4) break; opts.add(c); }
   const el = $('#choices'); el.innerHTML = '';
   [...opts].sort(() => Math.random() - 0.5).forEach(v => {
@@ -384,7 +455,7 @@ function check(val) {
       round.results.push('star');
       round.stars++;
       $('#roundStars').textContent = round.stars;
-      tricky[c.key] = Math.max(0, (tricky[c.key] || 0) - 1);
+      if (c.op === '×') tricky[c.key] = Math.max(0, (tricky[c.key] || 0) - 1);
     }
     $('#feedback').textContent = (c.isRetry ? 'You remembered! ' : '') + PRAISE[Math.floor(Math.random() * PRAISE.length)] + ' 🎉';
     burst();
@@ -394,20 +465,35 @@ function check(val) {
     sndBad();
     $('#qCard').classList.remove('shake'); void $('#qCard').offsetWidth; $('#qCard').classList.add('shake');
     if (!c.isRetry) round.results.push('miss');
-    round.missed.add(`${c.a} × ${c.b} = ${c.ans}`);
-    tricky[c.key] = Math.min(5, (tricky[c.key] || 0) + 1);
+    const fact = `${c.a} ${c.op} ${c.b} = ${c.ans}`;
+    round.missed.add(fact);
+    if (c.op === '×') tricky[c.key] = Math.min(5, (tricky[c.key] || 0) + 1);
     store.set('tricky', tricky);
-    round.retries.push({ fact: { t: c.t, n: c.n, key: c.key }, dueAt: round.asked + 2 });
+    round.retries.push({ fact: { a: c.a, b: c.b, op: c.op, key: c.key }, dueAt: round.asked + 2 });
     setTimeout(() => {
       if (settings.mode === 'pick') $$('.choice').forEach(b => { if (+b.textContent === c.ans) b.classList.add('right'); });
-      $('#revealFact').textContent = `${c.a} × ${c.b} = ${c.ans}`;
-      $('#revealGroups').textContent = c.b <= 10 && c.a <= 12 ? `${c.b} groups of ${c.a}: ` + Array(c.b).fill(c.a).join(' + ') : '';
+      $('#revealFact').textContent = fact;
+      $('#revealGroups').textContent = hintFor(c);
       $('#keypad').style.display = 'none';
       if (settings.mode === 'pick') $('#choices').style.display = 'none';
       $('#reveal').classList.add('show');
       renderDots();
     }, 500);
   }
+}
+
+function hintFor({ a, b, op, ans }) {
+  if (op === '×') return `${b} groups of ${a}: ` + Array(b).fill(a).join(' + ');
+  const count = (from, n, dir) => Array.from({ length: n }, (_, i) => from + dir * (i + 1)).join(', ');
+  if (op === '+') {
+    const big = Math.max(a, b), small = Math.min(a, b);
+    if (small <= 9) return `Start at ${big} and count on ${small}: ${count(big, small, 1)}`;
+    const tens = small - small % 10, ones = small % 10;
+    return `${big} + ${tens} = ${big + tens}` + (ones ? `, then ${big + tens} + ${ones} = ${ans}` : '');
+  }
+  if (b <= 9) return `Start at ${a} and count back ${b}: ${count(a, b, -1)}`;
+  const tens = b - b % 10, ones = b % 10;
+  return `${a} − ${tens} = ${a - tens}` + (ones ? `, then ${a - tens} − ${ones} = ${ans}` : '');
 }
 
 function burst() {
@@ -435,7 +521,7 @@ function endRound() {
 
   $('#resultStars').textContent = '⭐'.repeat(round.stars) + '☆'.repeat(settings.len - round.stars);
   const pct = round.stars / settings.len;
-  $('#resultMsg').textContent = pct === 1 ? 'PERFECT! You are a times table champion! 🏆'
+  $('#resultMsg').textContent = pct === 1 ? 'PERFECT! You are a maths champion! 🏆'
     : pct >= 0.8 ? 'Amazing work! 🌟' : pct >= 0.5 ? 'Great effort! Keep going! 💪' : 'Good practice! You are getting better! 🌱';
 
   const ns = $('#newSticker');
