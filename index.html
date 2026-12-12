@@ -58,6 +58,9 @@
   .levels small { font-size: .95rem; font-weight: 700; opacity: .8; }
   .btn.big { font-size: 1.8rem; padding: 18px; background: var(--good); }
   .btn.light { background: #fff; color: var(--accent); }
+  .pin { display: flex; gap: 12px; justify-content: center; margin-top: 14px; }
+  .pin span { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--accent); }
+  .pin span.on { background: var(--accent); }
   .stars-total { display: flex; justify-content: center; align-items: center; gap: 8px; color: #fff; font-size: 1.3rem; font-weight: 800; }
   .stickers { display: flex; flex-wrap: wrap; gap: 4px; font-size: 1.8rem; min-height: 2rem; }
   .stickers .locked { filter: grayscale(1); opacity: .25; }
@@ -109,8 +112,19 @@
 <body>
 <div class="app">
 
+  <!-- LOCK -->
+  <section class="screen" id="lock">
+    <h1>🔒 Maths<br>Adventure</h1>
+    <div class="card question" id="lockCard">
+      <div style="font-size:1.4rem;font-weight:800">Type the secret code</div>
+      <div class="pin" id="pinDots"></div>
+    </div>
+    <div class="feedback" id="lockMsg"></div>
+    <div class="keypad" id="lockPad"></div>
+  </section>
+
   <!-- HOME -->
-  <section class="screen active" id="home">
+  <section class="screen" id="home">
     <h1>✨ Maths<br>Adventure ✨</h1>
     <div class="stars-total">⭐ <span id="totalStars">0</span> stars collected</div>
 
@@ -555,8 +569,54 @@ $('#gotItBtn').onclick = nextQuestion;
 $('#soundBtn').onclick = () => { settings.sound = !settings.sound; saveSettings(); $('#soundBtn').textContent = settings.sound ? '🔊' : '🔇'; };
 $('#soundBtn').textContent = settings.sound ? '🔊' : '🔇';
 
+// ---------- lock ----------
+// Not real security (anyone can read this code) — just keeps casual visitors out.
+const PASSCODE = '123456';
+let pin = '';
+
+function renderPin() {
+  $('#pinDots').innerHTML = Array.from({ length: PASSCODE.length }, (_, i) => `<span class="${i < pin.length ? 'on' : ''}"></span>`).join('');
+}
+
+function pressPin(k) {
+  if (pin.length === PASSCODE.length) return;
+  if (k === '⌫') pin = pin.slice(0, -1);
+  else pin += k;
+  $('#lockMsg').textContent = '';
+  sndTap();
+  renderPin();
+  if (pin.length < PASSCODE.length) return;
+  if (pin === PASSCODE) {
+    store.set('unlocked', true);
+    sndGood();
+    setTimeout(() => { renderHome(); show('home'); }, 300);
+  } else {
+    sndBad();
+    $('#lockMsg').textContent = 'Oops, try again!';
+    $('#lockCard').classList.remove('shake'); void $('#lockCard').offsetWidth; $('#lockCard').classList.add('shake');
+    setTimeout(() => { pin = ''; renderPin(); }, 500);
+  }
+}
+
+['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k => {
+  const b = document.createElement(k ? 'button' : 'div');
+  if (k) {
+    b.className = 'btn key' + (k === '⌫' ? ' del' : '');
+    b.textContent = k;
+    b.onclick = () => pressPin(k);
+  }
+  $('#lockPad').appendChild(b);
+});
+document.addEventListener('keydown', e => {
+  if (!$('#lock').classList.contains('active')) return;
+  if (/^[0-9]$/.test(e.key)) pressPin(e.key);
+  else if (e.key === 'Backspace') pressPin('⌫');
+});
+
 buildKeypad();
 renderHome();
+renderPin();
+show(store.get('unlocked', false) ? 'home' : 'lock');
 </script>
 </body>
 </html>
